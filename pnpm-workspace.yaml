@@ -1,0 +1,5 @@
+minimumReleaseAgeExclude:
+  - baseline-browser-mapping
+allowBuilds:
+  unrs-resolver: true
+  canvas: false

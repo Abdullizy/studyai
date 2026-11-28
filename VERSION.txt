@@ -1,0 +1,106 @@
+StudyAI project versions
+v1  UI only (no login)
+v2  Supabase login, roles, database
+v3  Tighter auth side panel, role-based steps, Supabase keys built in
+v4  Teachers only (no student accounts). Students enter a personal code on the home page.
+    Run supabase/002_teachers_only_student_codes.sql. Needs SUPABASE_SERVICE_ROLE_KEY in .env.local.
+v5  File picker shows only the file you choose (no sample file), 100 MB limit check.
+    This zip has no .env.local, so it will not overwrite yours.
+v6  Upload with progress ring, text read from PDF/DOCX/TXT/photo, Gemini writes the questions,
+    exam and questions saved to Supabase, review page reads real questions.
+    Run: pnpm install (new packages: unpdf, mammoth). Files are never stored.
+v7  Gemini model is found automatically if the default name is not available to your key.
+v8  Faster generation: sends at most 60,000 characters (spread across the document),
+    skips Gemini "thinking", gives up after 100 seconds, and has a Cancel button.
+v9  Review page works: edit, regenerate, delete questions, marks, title and time limit.
+    New Students page: paste class list -> personal codes, copy code/link, open/close exam.
+    Results page shows the real class list (no sample data).
+    Opening an exam deletes the saved notes used for Regenerate.
+v10 Gemini 503 (busy) handling: retries twice, then tries other models, then a clear message.
+v11 Bigger exams are written in parallel batches of 8 (each from its own part of the notes).
+    Terminal now prints which Gemini model answered and how long it took.
+v12 Fixes 'took too long' on Gemini 3.x: uses thinkingLevel=minimal for Gemini 3+ models,
+    smaller batches (5 questions, 6 at once), retries a slow request once, longer limits (route 300s, browser 280s).
+v13 Sign-in no longer hangs: 8-second limit on the session check, 20-second limit on sign in/up,
+    clear messages. Home page and student pages skip Supabase checks. New /api/health page
+    (development only) shows whether Supabase, the keys and your data are reachable.
+v14 Faster pages: sign-in check no longer calls Supabase on every page (reads the cookie),
+    no profile lookup in the middleware, name shown from the token, IPv4-first networking.
+    /api/health now measures Supabase twice and shows the Node version.
+v15 Fix: "My exams" showed no exams because it still asked for exam attempts (removed in v4).
+    Now shows the number of students per exam, and shows an error message instead of an empty list.
+v16 Student link fix: database answers are never cached (Next.js can reuse old ones), the exam lookup
+    handles both result shapes, and the message now says closed / not open (with the status).
+v17 The real exam for students: Start -> your teacher's questions (no answers sent to the browser),
+    countdown the server controls (survives refresh), answers saved as they type, Submit or auto-submit.
+    Sample data removed from the project.
+v18 Automatic marking. On submit, mcq/true-false/short/fill answers are compared with your correct answer:
+    right = the marks you set, wrong = 0 (alternatives allowed: 'colour / color'). Theory waits for you.
+    Results page shows score, percent, class average; click a student to see answers and change marks.
+    Release results button; students see their score on their own link after release. No new SQL needed.
+v18b Added pnpm-workspace.yaml (allows baseline-browser-mapping despite pnpm's 24h rule; moved onlyBuiltDependencies there).
+v18c pnpm-workspace.yaml uses allowBuilds (pnpm 11): unrs-resolver allowed, canvas denied.
+v19 Student must confirm their name before the exam starts ('Is your name X?'). Name + subject + exam title
+    shown on the intro page and on the score page (score text size fixed).
+v19b Submitting no longer waits for marking (faster, cannot hang); the results page marks submitted exams when the teacher opens it.
+    Submit shows an error and a retry if the network fails, instead of spinning forever.
+v19c Submit box buttons fit inside the box. Marking happens on submit again (same timing as v18), but a marking error can no longer block the submit.
+v20 Student PIN. First time a code is opened the student creates a 4-digit PIN (nobody else can create one after).
+    Every later visit needs the PIN. 5 wrong PINs lock the code. Teacher: PIN status, Unlock, Reset PIN on the Students page.
+    RUN supabase/003_student_pin.sql in Supabase before using it.
+v21 Integrity: run supabase/004_integrity.sql. Each student gets their own question order (and shuffled MCQ options).
+    Leaving the exam page is counted, warned and shown to the teacher. Copy/paste/right-click blocked on the exam page.
+    Device lock: a code used from a different device/browser (even with the right PIN) is locked; teacher Unlock clears the device.
+v22 Run supabase/005_code_failures.sql. Wrong-code lockout (20 wrong codes / 15 min per connection). Edit student name (pencil).
+    Reset attempt (results page) deletes a student's answers/score/timer so they can start fresh.
+v22 Student accounts (phase 1). RUN supabase/005_student_accounts.sql.
+    Home = student log in (serial + password). /register: real name + password -> 12-character serial shown once
+    ('I have memorized it') -> log out -> log in with serial + password on any device. /dashboard lists exams (filled in phase 2).
+    5 wrong passwords lock the account for 15 minutes. /lecturer goes to /teacher. Old personal exam codes still work at /exam.
+v22b Backup AI: if Gemini is slow/busy/out of free quota, Groq then Mistral write the questions. Keys go in .env.local (see .env.example and README).
+v22c Backup AI errors now say exactly why (no key / key rejected / model not accepted / limit). Gemini waits 30s when a backup exists.
+    AI_ORDER in .env.local picks who is asked first.
+v22d Groq default model openai/gpt-oss-120b (low thinking), JSON-mode fallback, waits once on rate limit, smaller notes sample for backups.
+    Groq is asked first when its key exists (AI_ORDER overrides). Gemini timeout back to 90s (30s was too short for gemini-3.8-flash). Parallel batches 3.
+v22d Groq default model openai/gpt-oss-120b; if a model is not available the app asks the provider which models the key can use.
+    Short waits on 'limit reached'. Gemini waits 60s with a backup. 3 requests at a time instead of 6.
+v22d Groq default model is now openai/gpt-oss-120b (llama-3.3 was not available on the account), with low reasoning for speed.
+    Gemini 3.x: tries thinkingLevel minimal, then low, before running with its slow default thinking.
+v22e .env.example cleaned up: GROQ_MODEL and AI_ORDER are now active lines with explanations.
+v23 Delete exam button (with confirmation) on My exams. Token meter at the top of teacher pages: tokens used today, tokens left per AI,
+    live +N counter while the AI is working. RUN supabase/006_ai_usage.sql. Optional limits: GEMINI_TOKEN_BUDGET, GROQ_TOKEN_BUDGET, MISTRAL_TOKEN_BUDGET.
+v24 Rebuilt exam entry. Teacher shares ONE general link. Student logs in with serial + password, confirms name, passes a network test,
+    gets a unique link + code (2 minutes, tied to the browser). One entry per serial. Each student gets a fixed random set of questions
+    (Questions per student). Leave/copy/paste: 1 warning then closed. Refresh: tail reshuffled, 3 allowed. Ranked results, outstanding students,
+    Retry, AI-suggested theory marks, student exam list. Old personal codes and the Students page are removed. RUN supabase/007_exam_entries.sql.
+v24c Popup confirm for delete/retry, always-on network check (no network tickbox), signup link on the exam link page, clickable exam names.
+v24d Closing time for an exam (Share page). RUN supabase/008_exam_closes_at.sql.
+v24e Reopen a closed exam from the Share page.
+v24f Reopening an exam makes a new general link; reopen no longer hangs on errors.
+v24g Grace period on the 2-minute code window (slow page loads no longer show "expired" early). Network test loosened
+    (ping/speed thresholds, fewer pings, smaller download, slower background re-checks) for real-world mobile networks.
+    next bumped 14.2.15 -> 14.2.35 (patches a known Next.js middleware auth-bypass CVE). Added /terms and /privacy
+    pages, a site footer, and a custom 404. Optional Cloudflare Turnstile captcha on student registration and teacher
+    signup (TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY; no-op if unset). Mistral backup AI replaced with OpenRouter:
+    OPENROUTER_API_KEY / OPENROUTER_MODEL / OPENROUTER_TOKEN_BUDGET replace the old MISTRAL_* variables.
+v24h Deploy-readiness pass. next.config.mjs no longer falls back to a hardcoded Supabase project if
+    NEXT_PUBLIC_SUPABASE_URL/ANON_KEY aren't set - it now fails clearly instead of silently running
+    against someone else's database. Removed a leftover STUDENT_KEYS_SECRET line from .env.example
+    (that belongs to the separate "Study on your own" build, not this one).
+v24i Fixed the non-atomic counters flagged earlier: registerLoad (entry.ts), reportSuspicious and the
+    wrong-code counter in enterCode (x/actions.ts) each did "read the count, add one, write it back"
+    as two separate steps, which can lose an increment under real concurrency. RUN
+    supabase/009_atomic_counters.sql - three database functions (register_entry_load,
+    report_entry_leave, register_code_try) now do each increment as one atomic SQL UPDATE; the actual
+    close/score decisions and the refresh-tail reshuffle stay exactly where they were, in TypeScript,
+    now acting on a race-free count instead of a possibly-stale one.
+v24j Filled in the Terms of Service and Privacy Policy with real details (operator, contact, governing
+    law, retention) instead of bracketed placeholders.
+v24k Real build-breaking fix: src/lib/supabase/middleware.ts and server.ts's setAll(list) had no type
+    annotation on list, which some @supabase/ssr versions' types don't infer on their own ("Parameter
+    'list' implicitly has an 'any' type", caught by `pnpm build` on a real machine). Both now explicitly
+    type it as { name: string; value: string; options: CookieOptions }[]. Confirmed clean with a full,
+    unfiltered type-check (tsc --noEmit with no exclusions) - previously these two files had been
+    excluded from every check in this project's history as presumed sandbox noise, which was wrong;
+    this was a real, live bug the whole time.
+
