@@ -114,15 +114,25 @@ export async function regenerateQuestion(examId: string, questionId: string): Pr
 }
 
 // ---------------- exam settings ----------------
+/** Title, subject and the time limit can only change while the exam is still a draft - changing the
+ * time limit on a live exam would retroactively shift the deadline for anyone already mid-exam.
+ * Questions per student is different: it only affects entries not yet created, so it's safe to change
+ * at any time (including after opening, or when reopening for a new batch of students), and is always
+ * allowed here regardless of status. */
 export async function updateSettings(examId: string, input: { title: string; subject?: string; time_limit_minutes: number; questions_per_student: number | null }): Promise<Result> {
   const c = await context();
   if (!c) return { error: "Please sign in again." };
-  const d = await draftExam(c, examId);
-  if ("error" in d) return { error: d.error };
+  const { data: exam } = await c.supabase.from("exams").select("id, status").eq("id", examId).maybeSingle();
+  if (!exam) return { error: "Exam not found." };
+  const isDraft = exam.status === "draft";
+
   const title = input.title.trim();
   const minutes = Math.round(input.time_limit_minutes);
-  if (!title) return { error: "The exam needs a title." };
-  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 600) return { error: "Time limit must be between 1 and 600 minutes." };
+  if (isDraft) {
+    if (!title) return { error: "The exam needs a title." };
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 600) return { error: "Time limit must be between 1 and 600 minutes." };
+  }
+
   let per: number | null = null;
   if (input.questions_per_student !== null) {
     per = Math.round(input.questions_per_student);
@@ -130,7 +140,15 @@ export async function updateSettings(examId: string, input: { title: string; sub
     if (!Number.isFinite(per) || per < 1) return { error: "Questions per student must be 1 or more." };
     if (per > (count ?? 0)) return { error: `You only have ${count ?? 0} questions, so each student cannot get ${per}.` };
   }
-  const { error } = await c.supabase.from("exams").update({ title, subject: (input.subject ?? "").trim().slice(0, 80) || null, time_limit_minutes: minutes, questions_per_student: per }).eq("id", examId);
+
+  const update: Record<string, unknown> = { questions_per_student: per };
+  if (isDraft) {
+    update.title = title;
+    update.subject = (input.subject ?? "").trim().slice(0, 80) || null;
+    update.time_limit_minutes = minutes;
+  }
+
+  const { error } = await c.supabase.from("exams").update(update).eq("id", examId);
   if (error) return { error: "Could not save the settings. Run supabase/007_exam_entries.sql first." };
   refresh(examId);
   return {};

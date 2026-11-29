@@ -103,4 +103,20 @@ v24k Real build-breaking fix: src/lib/supabase/middleware.ts and server.ts's set
     unfiltered type-check (tsc --noEmit with no exclusions) - previously these two files had been
     excluded from every check in this project's history as presumed sandbox noise, which was wrong;
     this was a real, live bug the whole time.
+v24l Fixed "questions per student" silently not saving once an exam was already open: the whole
+    Settings box (title/subject/time limit/questions-per-student) locked together once an exam left
+    draft status, with the Save button just disabled and no explanation - so setting it after opening
+    looked like it worked but never actually wrote to the database, leaving every student with all the
+    questions instead of the chosen subset. Questions per student is now always editable regardless of
+    status (it's safe - it only affects students who haven't started yet), with a clear note on why the
+    other fields stay locked. If you've already got an exam stuck on this, just reopen its Settings and
+    set the number again - it'll save this time.
+v24m Removed the ping-based hard failure from the network check (MAX_PING_MS is gone). Round-trip time
+    to a server depends heavily on its hosting region versus the student, routinely running 300-800ms+
+    on a perfectly good connection, and it was never a meaningful risk for this app anyway (the exam
+    only sends small JSON answers - a slow round trip costs a second, not a failure). Only bandwidth
+    (still 2 Mbps minimum) and actual reachability can fail the check now. Ping is still measured and
+    shown on screen, just no longer gates anything. Failure messages are also more specific now (which
+    check failed, and the measured number), instead of a single generic "No internet connection" for
+    every possible cause.
 
