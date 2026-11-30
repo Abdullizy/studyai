@@ -8,7 +8,13 @@
 // only ever sends small JSON answers, so even a slow round trip just means a save takes an extra
 // second or two in the background - it was never going to break anything. Bandwidth (loading the page
 // itself) is the thing worth gating on.
-export const MIN_MBPS = 2;
+//
+// Set as low as a number can be while still meaning something: 0.3 Mbps is roughly the floor at
+// which a browser can reliably load this app's page at all (a few hundred KB of HTML/JS) inside a
+// couple of minutes. Below that, a connection isn't "slow" so much as not really working - the kind
+// of thing that would otherwise burn the student's one exam attempt partway through instead of
+// being caught before the clock even starts. Above it, any ordinary connection passes without issue.
+export const MIN_MBPS = 0.3;
 
 export type NetResult = { ok: boolean; mbps: number; pingMs: number; reason?: string };
 

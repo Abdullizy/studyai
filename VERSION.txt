@@ -119,4 +119,10 @@ v24m Removed the ping-based hard failure from the network check (MAX_PING_MS is 
     shown on screen, just no longer gates anything. Failure messages are also more specific now (which
     check failed, and the measured number), instead of a single generic "No internet connection" for
     every possible cause.
+v24n MIN_MBPS dropped to 0.3 (from 2) - as low as it can go while still meaning anything. Below this a
+    connection genuinely can't load the page at all inside a couple of minutes, not just slowly; above
+    it, any real connection passes. The check still exists (so a truly dead connection is caught before
+    the exam's clock starts, rather than failing partway through and burning the student's attempt),
+    but it will no longer be the cause of a false "your network is bad" for anyone with a working
+    connection.
 
