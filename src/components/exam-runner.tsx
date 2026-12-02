@@ -28,6 +28,7 @@ export function ExamRunner({
   serverNowMs,
   initialLeaves,
   refreshNotice,
+  maxRefreshes,
 }: {
   token: string;
   title: string;
@@ -38,6 +39,9 @@ export function ExamRunner({
   serverNowMs: number;
   initialLeaves: number;
   refreshNotice: { from: number; used: number } | null;
+  /** Passed down from entry.ts's MAX_REFRESHES, rather than repeated as a separate hardcoded number
+   * here, so the on-screen warning can never drift out of sync with what's actually enforced again. */
+  maxRefreshes: number;
 }) {
   const router = useRouter();
   const [index, setIndex] = useState(initialIndex);
@@ -237,7 +241,8 @@ export function ExamRunner({
 
       {refreshNotice && (
         <div role="status" className="border-b border-warning/30 bg-warning/10 px-4 py-2.5 text-center text-sm font-semibold text-warning">
-          You refreshed the page. Questions from number {refreshNotice.from} to the end were shuffled again and their answers cleared. You have used {refreshNotice.used} of 3 refreshes. A fourth refresh closes the exam.
+          You refreshed the page. Questions from number {refreshNotice.from} to the end were shuffled again and their answers cleared. You have used {refreshNotice.used} of {maxRefreshes} refreshes.
+          {refreshNotice.used >= maxRefreshes ? " One more refresh closes the exam." : ` ${maxRefreshes - refreshNotice.used} left before it closes.`}
         </div>
       )}
       {leaves > 0 && !closedMsg && (

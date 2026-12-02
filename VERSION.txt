@@ -137,4 +137,11 @@ v24p MAX_REFRESHES raised 3 -> 5. Investigated the "it said I used a refresh whe
     apps, low memory) - from the server's side, that is genuinely indistinguishable from a real
     refresh, since no browser API reliably tells a server which one happened. Raised the budget to
     give real slack for that without weakening the limit against an actual repeated-refresh pattern.
+v24q Found the real bug behind "it shows 5 of 3": the on-screen warning in exam-runner.tsx hardcoded
+    "of 3 refreshes" and "a fourth refresh closes the exam" as literal text, completely independent of
+    MAX_REFRESHES - so raising the real limit in v24p changed what was actually enforced but not what
+    the text said, which is exactly the mismatch that got reported. ExamRunner now takes maxRefreshes
+    as a prop (passed down from entry.ts's MAX_REFRESHES by the exam page itself) and builds the
+    message from it, so the number shown can never drift from the number enforced again. MAX_REFRESHES
+    set back to 3, per request.
 

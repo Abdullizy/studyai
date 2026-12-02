@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { ExamRunner } from "@/components/exam-runner";
 import type { ExamQuestion } from "@/components/answer-area";
-import { deadlineMs, hasAccess, loadEntry, registerLoad, settleEntry } from "@/lib/entry";
+import { deadlineMs, hasAccess, loadEntry, MAX_REFRESHES, registerLoad, settleEntry } from "@/lib/entry";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { QuestionType } from "@/lib/mock-data";
 
@@ -47,6 +47,7 @@ export default async function ExamPage({ params }: { params: { token: string } }
       serverNowMs={Date.now()}
       initialLeaves={entry.leave_count}
       refreshNotice={notice.refreshed ? { from: notice.from ?? 1, used: notice.refreshes } : null}
+      maxRefreshes={MAX_REFRESHES}
     />
   );
 }

@@ -11,12 +11,12 @@ export const LINK_GRACE_MS = 8_000; // same idea, for the 2-minute code window: 
 // countdown starts only once the page has loaded, so on a slow connection a few seconds can pass
 // between the server setting the deadline and the clock actually starting. Without this, a student
 // could press submit while their screen still shows time left and be told the link already expired.
-// A mobile browser can silently reload a backgrounded tab on its own (low memory, the phone locking,
-// switching apps) with no way for the server to tell that apart from the student pressing refresh -
-// there's no signal a browser sends that reliably distinguishes the two. 3 left very little room for
-// that to happen even once by accident; 5 gives real slack for it while a genuine repeated-refresh
-// pattern still gets caught.
-export const MAX_REFRESHES = 5;
+// Back to 3. Worth knowing: a mobile browser can silently reload a backgrounded tab on its own (low
+// memory, the phone locking, switching apps), and the server has no way to tell that apart from the
+// student actually pressing refresh - there's no signal a browser sends that reliably distinguishes
+// the two. At 3, that kind of one-off accidental reload uses up a real chunk of the budget. If this
+// turns out to be a recurring complaint, raising this number is the one knob available for it.
+export const MAX_REFRESHES = 3;
 export const MAX_LEAVES = 2; // first time is a warning, second time closes the exam
 export const REFRESH_WIPE = 5;
 export const CODE_TRIES = 5;
