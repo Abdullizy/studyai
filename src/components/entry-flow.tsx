@@ -1,14 +1,13 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BatteryFull, CheckCircle2, ExternalLink, Loader2, Wifi, WifiOff } from "lucide-react";
+import { BatteryFull, CheckCircle2, ExternalLink, Loader2, Wifi } from "lucide-react";
 import { cancelExamPass, createLink, verifyForExam } from "@/app/e/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { testNetwork, type NetResult, MIN_MBPS } from "@/lib/nettest";
 
 type Brief = { title: string; subject: string | null; minutes: number; questions: number };
 type Step = "login" | "confirm" | "link";
@@ -25,12 +24,9 @@ export function EntryFlow({ share, title, subject }: { share: string; title: str
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [brief, setBrief] = useState<Brief | null>(null);
-  const [checks, setChecks] = useState({ power: false, stay: false });
-  const [net, setNet] = useState<NetResult | null>(null);
-  const [testing, setTesting] = useState(false);
+  const [checks, setChecks] = useState({ power: false, stay: false, network: false });
   const [link, setLink] = useState<{ url: string; code: string; expiresAt: number } | null>(null);
   const [left, setLeft] = useState(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   async function login(e: React.FormEvent) {
     e.preventDefault();
@@ -50,51 +46,16 @@ export function EntryFlow({ share, title, subject }: { share: string; title: str
     }
   }
 
-  const runTest = useCallback(async () => {
-    setTesting(true);
-    const r = await testNetwork();
-    setNet(r);
-    setTesting(false);
-    return r;
-  }, []);
-
-  // While on the confirm step, keep testing the network so the status always shows the truth.
-  // Checked less often once it's already good (no need to keep spending data proving that),
-  // a bit sooner after a failure (so a fixed connection is noticed quickly).
-  useEffect(() => {
-    if (step !== "confirm") return;
-    let stop = false;
-    async function loop() {
-      if (stop) return;
-      const r = await runTest();
-      if (!stop) timer.current = setTimeout(loop, r.ok ? 8000 : 4000);
-    }
-    void loop();
-    const down = () => setNet({ ok: false, mbps: 0, pingMs: 0, reason: "No internet connection." });
-    window.addEventListener("offline", down);
-    return () => {
-      stop = true;
-      if (timer.current) clearTimeout(timer.current);
-      window.removeEventListener("offline", down);
-    };
-  }, [step, runTest]);
-
   async function notMe() {
     await cancelExamPass(share).catch(() => {});
     setStep("login");
     setSerial("");
-    setChecks({ power: false, stay: false });
-    setNet(null);
+    setChecks({ power: false, stay: false, network: false });
   }
 
   async function generate() {
     setBusy(true);
     setError(null);
-    const r = await runTest(); // one last check right before the 2 minutes start
-    if (!r.ok) {
-      setBusy(false);
-      return setError(`${r.reason ?? "Network problem."} The link is only made when your network is good.`);
-    }
     try {
       const res = await createLink(share);
       if (res.error || !res.token || !res.code) return setError(res.error ?? "Could not make the link.");
@@ -115,7 +76,7 @@ export function EntryFlow({ share, title, subject }: { share: string; title: str
     return () => clearInterval(id);
   }, [link]);
 
-  const allChecked = checks.power && checks.stay;
+  const allChecked = checks.power && checks.stay && checks.network;
 
   if (step === "login") {
     return (
@@ -170,6 +131,7 @@ export function EntryFlow({ share, title, subject }: { share: string; title: str
             {[
               { k: "power" as const, icon: <BatteryFull className="h-4 w-4" />, text: "My phone or laptop is fully charged." },
               { k: "stay" as const, icon: <CheckCircle2 className="h-4 w-4" />, text: "I will stay on the exam page. Leaving it, switching apps or copy and paste is a warning the first time and closes the exam the second time. Refreshing too often also closes it." },
+              { k: "network" as const, icon: <Wifi className="h-4 w-4" />, text: "I have checked my internet connection and it is working well." },
             ].map((c) => (
               <label key={c.k} className="flex cursor-pointer items-start gap-3 text-sm">
                 <Checkbox checked={checks[c.k]} onCheckedChange={(v) => setChecks((s) => ({ ...s, [c.k]: v === true }))} className="mt-0.5" />
@@ -179,20 +141,9 @@ export function EntryFlow({ share, title, subject }: { share: string; title: str
           </CardContent>
         </Card>
 
-        <div className={`mt-4 flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium ${net?.ok ? "bg-success/10 text-success" : "bg-warning/15 text-warning"}`} role="status">
-          {!net ? <Loader2 className="h-4 w-4 animate-spin" /> : net.ok ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
-          <span>
-            {!net
-              ? "Testing your network..."
-              : net.ok
-                ? `Network is good (${net.mbps} Mbps, ${net.pingMs} ms). Checked every few seconds.`
-                : `${net.reason} Needed: at least ${MIN_MBPS} Mbps. Checking again...`}
-          </span>
-        </div>
-
         {error && <p role="alert" className="mt-4 rounded-lg bg-destructive/10 px-3.5 py-2.5 text-sm font-medium text-destructive">{error}</p>}
         <div className="mt-4 grid gap-2">
-          <Button size="lg" onClick={generate} disabled={busy || !allChecked || !net?.ok}>
+          <Button size="lg" onClick={generate} disabled={busy || !allChecked}>
             {busy && <Loader2 className="animate-spin" />} Yes, that is me. Make my exam link
           </Button>
           <Button variant="outline" onClick={notMe} disabled={busy}>No, that is not me</Button>

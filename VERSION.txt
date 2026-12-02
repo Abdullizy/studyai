@@ -125,4 +125,16 @@ v24n MIN_MBPS dropped to 0.3 (from 2) - as low as it can go while still meaning 
     the exam's clock starts, rather than failing partway through and burning the student's attempt),
     but it will no longer be the cause of a false "your network is bad" for anyone with a working
     connection.
+v24o The automated network test is gone entirely - deleted lib/nettest.ts, api/ping, api/speedtest.
+    Replaced with a third checkbox on the "before you start" list (alongside the battery and
+    stay-on-page ones already there): "I have checked my internet connection and it is working well."
+    Self-declared, no technical test behind it.
+v24p MAX_REFRESHES raised 3 -> 5. Investigated the "it said I used a refresh when I never refreshed"
+    report: no code anywhere calls router.refresh() or revalidatePath on the actual exam-taking page
+    (/x/[token]/exam) - every one of those calls in the app is confined to teacher pages or the
+    pre-exam login/code screens, so this isn't a stray extra registerLoad call. The far more likely
+    explanation is a mobile browser silently reloading a backgrounded tab (phone locking, switching
+    apps, low memory) - from the server's side, that is genuinely indistinguishable from a real
+    refresh, since no browser API reliably tells a server which one happened. Raised the budget to
+    give real slack for that without weakening the limit against an actual repeated-refresh pattern.
 
