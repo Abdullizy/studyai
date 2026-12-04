@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BatteryFull, CheckCircle2, ExternalLink, Loader2, Wifi } from "lucide-react";
+import { BatteryFull, Check, CheckCircle2, Copy, ExternalLink, Loader2, Wifi } from "lucide-react";
 import { cancelExamPass, createLink, verifyForExam } from "@/app/e/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,6 +27,7 @@ export function EntryFlow({ share, title, subject }: { share: string; title: str
   const [checks, setChecks] = useState({ power: false, stay: false, network: false });
   const [link, setLink] = useState<{ url: string; code: string; expiresAt: number } | null>(null);
   const [left, setLeft] = useState(0);
+  const [copied, setCopied] = useState(false);
 
   async function login(e: React.FormEvent) {
     e.preventDefault();
@@ -75,6 +76,17 @@ export function EntryFlow({ share, title, subject }: { share: string; title: str
     const id = setInterval(tick, 500);
     return () => clearInterval(id);
   }, [link]);
+
+  async function copyCode() {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link.code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard blocked (older browser, permissions) - the code stays visible on screen to type by hand.
+    }
+  }
 
   const allChecked = checks.power && checks.stay && checks.network;
 
@@ -166,23 +178,28 @@ export function EntryFlow({ share, title, subject }: { share: string; title: str
           </p>
         ) : (
           <>
-            <p className="mt-2 text-muted-foreground">Open the link below and type the code. It only works in this browser.</p>
+            <p className="mt-2 text-muted-foreground">Tap “Copy code”, then “Open my exam” and paste it in. It only works in this browser.</p>
             <Card className="mt-5">
               <CardContent className="space-y-4 p-5 text-center">
                 <p className="text-4xl font-bold tabular-nums text-destructive" role="timer">{mm}:{ss}</p>
                 <div>
                   <p className="text-sm font-semibold text-muted-foreground">Your code</p>
-                  <p className="font-mono text-4xl font-bold tracking-[0.3em]">{link.code}</p>
+                  <p className="break-all font-mono text-3xl font-bold tracking-[0.25em] sm:text-4xl sm:tracking-[0.3em]">{link.code}</p>
                 </div>
-                <Button asChild size="lg" className="w-full">
-                  <a href={link.url} target="_blank" rel="noopener">
-                    Open my exam <ExternalLink />
-                  </a>
-                </Button>
+                <div className="grid gap-2">
+                  <Button type="button" variant="outline" size="lg" className="w-full" onClick={copyCode}>
+                    {copied ? <Check /> : <Copy />} {copied ? "Code copied" : "Copy code"}
+                  </Button>
+                  <Button asChild size="lg" className="w-full">
+                    <a href={link.url} target="_blank" rel="noopener">
+                      Open my exam <ExternalLink />
+                    </a>
+                  </Button>
+                </div>
                 <p className="break-all text-xs text-muted-foreground">{link.url}</p>
               </CardContent>
             </Card>
-            <p className="mt-3 text-center text-sm text-muted-foreground">Keep this page open until you have typed the code.</p>
+            <p className="mt-3 text-center text-sm text-muted-foreground">Keep this page open in case you need the code again.</p>
           </>
         )}
       </>

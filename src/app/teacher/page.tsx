@@ -76,7 +76,54 @@ export default async function TeacherDashboard() {
           </Button>
         </Card>
       ) : (
-        <Card className="overflow-hidden">
+        <>
+        <div className="space-y-3 md:hidden">
+          {exams.map((e) => {
+            const s = statusOf(e);
+            return (
+              <Card key={e.id} className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Link href={`/teacher/exams/${e.id}/review`} className="font-semibold hover:text-primary hover:underline">{e.title}</Link>
+                    {e.subject && <p className="text-sm text-muted-foreground">{e.subject}</p>}
+                  </div>
+                  <Badge variant={s.variant} className="shrink-0">{s.label}</Badge>
+                </div>
+                <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Questions</dt>
+                    <dd className="font-semibold tabular-nums">{e.questions[0]?.count ?? 0}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Time limit</dt>
+                    <dd className="font-semibold tabular-nums">{e.time_limit_minutes} min</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Taken by</dt>
+                    <dd className="font-semibold tabular-nums">{e.entries[0]?.count ?? 0}</dd>
+                  </div>
+                </dl>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/teacher/exams/${e.id}/share`}>Share</Link>
+                  </Button>
+                  {e.status !== "draft" && (
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`/teacher/exams/${e.id}/review`}>Questions</Link>
+                    </Button>
+                  )}
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={e.status === "draft" ? `/teacher/exams/${e.id}/review` : `/teacher/exams/${e.id}/results`}>
+                      {e.status === "draft" ? "Continue editing" : "View results"}
+                    </Link>
+                  </Button>
+                  <DeleteExamButton examId={e.id} title={e.title} hasStudents={(e.entries[0]?.count ?? 0) > 0} />
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+        <Card className="hidden overflow-hidden md:block">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -129,6 +176,7 @@ export default async function TeacherDashboard() {
             </TableBody>
           </Table>
         </Card>
+        </>
       )}
     </>
   );

@@ -144,4 +144,72 @@ v24q Found the real bug behind "it shows 5 of 3": the on-screen warning in exam-
     as a prop (passed down from entry.ts's MAX_REFRESHES by the exam page itself) and builds the
     message from it, so the number shown can never drift from the number enforced again. MAX_REFRESHES
     set back to 3, per request.
+v24r Fixed the "refreshed 1/3 the moment they enter the room" report: the general-link flow opens the
+    exam in a second tab while the code is shown in the first, so the student has to flip between the
+    two tabs to get the code across - and that tab-switching is exactly what makes a low-memory phone
+    throw the brand-new exam tab away in the background, which reloads it from scratch and counts as a
+    refresh the instant the student arrives (the v24p/v24q entries above had already traced the general
+    shape of this - a silent mobile background reload - but not this specific, fixable trigger for it).
+    Two changes, RUN supabase/010_load_grace_period.sql:
+      - entry-flow.tsx now has a one-tap "Copy code" button, so the student copies it once and pastes
+        it in the new tab instead of switching back and forth to re-read it.
+      - register_entry_load now takes a grace window (entry.ts's new LOAD_GRACE_MS, 20s): a reload
+        landing within 20 seconds of entries.started_at is treated the same as the first load, not a
+        refresh. A reload once the student is genuinely into the exam is unaffected.
+    Also, a UI/UX pass on the exam-taking flow and the teacher dashboard:
+      - exam-runner.tsx: "Submit exam" used to open a confirmation panel in a second card lower on the
+        page - on a long exam you'd tap Finish and then have to go hunting for it. It now uses the
+        app's existing ConfirmDialog (the same one Retry and Delete already use), so it appears as a
+        centered popup regardless of scroll position. Header is sticky (timer stays visible while
+        scrolling a long question) and a little tighter on small screens.
+      - entry-flow.tsx: the code display had no mobile breakpoint on its text size/letter-spacing
+        (text-4xl tracking-[0.3em]) unlike the matching serial-reveal.tsx, which risked overflow on
+        small phones. Now responsive, matching that pattern.
+      - code-entry-form.tsx: autoCapitalize/autoCorrect/spellCheck tuned for the code input (it's
+        always upper-case letters+digits), enterKeyHint="go".
+      - site-header.tsx: the teacher nav could get squeezed on narrow phones (logo + 2 nav links + name
+        + sign out, all in one row with no give). Nav now scrolls horizontally as a safety net rather
+        than overflowing, and the teacher's name is hidden a bit more aggressively to leave room.
+      - app/teacher/page.tsx (My exams) and .../results/page.tsx: both had a 4-6 column table as the
+        only layout, including an actions column with up to 4 buttons - fine on desktop, but meant
+        horizontal scrolling through a dense table on a phone. Both now show a stacked card per
+        exam/student on narrow screens (same data and actions, laid out vertically) and keep the
+        original table from md: up; nothing changed for desktop.
+    Confirmed with a full, unfiltered `tsc --noEmit` and `eslint src` (both clean) after every change
+    above.
+v24s Asked for a full, deliberate re-check of the whole student side (not just the one bug already
+    reported) - traced every student-facing file end to end rather than skimming. Found one real,
+    concrete bug along the way:
+      - app/dashboard/page.tsx never called settleEntry/settleExam on the student's own entries, unlike
+        every other page that touches an entry (the exam page itself, the done page, the teacher's
+        results page). A "started" exam the student never came back to finish - closed the tab, lost
+        the link, phone died - sat there showing "In progress" forever, because nothing had ever told
+        the database its clock had actually run out, and the dashboard didn't check either. It now
+        settles the student's own pending/started entries the same way settleExam already does for a
+        teacher's whole class, then re-reads before rendering (not just patches the in-memory rows) so
+        a score that gets marked as a result of that settling shows up immediately instead of lagging
+        one page load behind.
+    Checked and found already correct, worth recording so it isn't re-litigated later: the registration
+    -> serial -> login redirect chain (confirmSerial deliberately logs the student out rather than in,
+    so landing back on "/" afterwards is right, not a bug); the open-redirect guard on login's `next`;
+    the option_order/options-length mismatch guard in the exam page (already falls back safely instead
+    of crashing if a teacher's edit ever changed an option count after assignment); the atomic-counter
+    RPCs' existing asymmetry (exam_loads has no status guard, refresh_count does) - intentional and
+    pre-existing, not something this pass introduced.
+    Two things intentionally left alone, flagged here rather than silently changed, since both are
+    either by design or not confident enough to touch without a real device to test on:
+      - reshuffleTail (lib/pick.ts) wipes from (current question - 5) to the end on every refresh, not
+        just from the current question onward - so a mid-exam refresh that isn't caught by v24r's new
+        20-second start-of-exam grace period can genuinely erase up to 5 already-answered questions,
+        not only upcoming ones. This is the documented v24 behavior (deliberately costly, to discourage
+        refreshing as a cheating vector), already disclosed to the student in the on-screen refresh
+        warning - not changed here, just worth knowing if "I refreshed and lost answers" ever comes up.
+      - exam-runner.tsx's leave/suspicious detector listens to window blur/focus in addition to
+        visibilitychange, specifically because visibilitychange alone is known to be unreliable on some
+        mobile browsers when switching apps. The trade-off is that blur also fires on desktop for things
+        that aren't actually leaving the tab (clicking the address bar, a notification stealing focus
+        for a moment), which could in principle count as a false "left the exam" warning. Left as is -
+        no concrete report of this happening, and it's core integrity-enforcement logic not worth
+        changing speculatively.
+    Confirmed with a full, unfiltered `tsc --noEmit` and `eslint src` (both clean).
 

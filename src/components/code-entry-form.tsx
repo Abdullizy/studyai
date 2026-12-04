@@ -50,7 +50,18 @@ export function CodeEntryForm({ token, expiresInMs }: { token: string; expiresIn
       </p>
       <div className="space-y-2">
         <Label htmlFor="code">Your code</Label>
-        <Input id="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} className="text-center font-mono text-2xl tracking-[0.3em]" autoComplete="off" autoFocus />
+        <Input
+          id="code"
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
+          className="text-center font-mono text-2xl tracking-[0.3em]"
+          autoComplete="off"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          autoFocus
+        />
       </div>
       {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3.5 py-2.5 text-sm font-medium text-destructive">{error}</p>}
       <Button type="submit" size="lg" className="w-full" disabled={busy || code.length !== 6}>

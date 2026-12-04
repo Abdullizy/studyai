@@ -71,8 +71,8 @@ export default async function ResultsPage({ params }: { params: { id: string } }
         }
       />
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
-        <Card className="overflow-hidden">
-          {rows.length === 0 ? (
+        {rows.length === 0 ? (
+          <Card className="overflow-hidden">
             <CardContent className="flex flex-col items-center gap-3 px-6 py-14 text-center">
               <Users className="h-9 w-9 text-primary" />
               <p className="font-semibold">Nobody has taken this exam yet</p>
@@ -80,7 +80,55 @@ export default async function ResultsPage({ params }: { params: { id: string } }
                 <Link href={`/teacher/exams/${exam.id}/share`}>Get the link to send</Link>
               </Button>
             </CardContent>
-          ) : (
+          </Card>
+        ) : (
+          <div>
+            <div className="space-y-3 md:hidden">
+              {ranked.map((r) => {
+                const done = r.status === "submitted" || r.status === "closed";
+                const check = toCheck.get(r.id) ?? 0;
+                return (
+                  <Card key={r.id} className="p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold">
+                          {done && <span className="mr-1.5 tabular-nums text-muted-foreground">#{rankOf.get(r.id)}</span>}
+                          {r.name}
+                        </p>
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {r.status === "started" && <Badge variant="warning">Writing</Badge>}
+                          {r.status === "pending" && <Badge variant="secondary">Has link, not started</Badge>}
+                          {r.status === "failed" && <Badge variant="warning">Link expired</Badge>}
+                          {r.status === "closed" && <Badge variant="destructive">Closed early</Badge>}
+                          {r.leave_count > 0 && <Badge variant="destructive">Left page {r.leave_count}x</Badge>}
+                          {r.refresh_count > 0 && <Badge variant="warning">Refreshed {r.refresh_count}x</Badge>}
+                          {check > 0 && <Badge variant="warning">{check} to check</Badge>}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right font-bold tabular-nums">
+                        {done ? (
+                          <>
+                            {r.score ?? 0} / {r.max_score ?? 0}
+                            <p className="text-sm font-medium text-muted-foreground">{Math.round(pct(r))}%</p>
+                          </>
+                        ) : (
+                          <span className="text-sm font-medium text-muted-foreground">None yet</span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <GiveRetryButton examId={exam.id} entryId={r.id} name={r.name} />
+                      {done && (
+                        <Button asChild variant="outline" size="sm">
+                          <Link href={`/teacher/exams/${exam.id}/results/${r.id}`}>View answers</Link>
+                        </Button>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+            <Card className="hidden overflow-hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -134,8 +182,9 @@ export default async function ResultsPage({ params }: { params: { id: string } }
                 })}
               </TableBody>
             </Table>
-          )}
-        </Card>
+            </Card>
+          </div>
+        )}
 
         <div className="space-y-6 lg:sticky lg:top-6">
           {top.length > 0 && (

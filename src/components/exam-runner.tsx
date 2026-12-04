@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
 import { reportSuspicious, saveEntryAnswer, saveProgress, submitEntry, syncEntryAnswers } from "@/app/x/actions";
 import { AnswerArea, type ExamQuestion } from "@/components/answer-area";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CountdownPill } from "@/components/countdown-pill";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -232,9 +232,9 @@ export function ExamRunner({
         void suspicious("paste");
       }}
     >
-      <header className="border-b bg-card">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <p className="truncate text-lg font-bold">{title}</p>
+      <header className="sticky top-0 z-10 border-b bg-card">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-4 sm:px-6">
+          <p className="truncate text-base font-bold sm:text-lg">{title}</p>
           <CountdownPill time={formatTime(remaining)} />
         </div>
       </header>
@@ -288,7 +288,7 @@ export function ExamRunner({
           </CardContent>
         </Card>
 
-        <Card className="lg:sticky lg:top-6">
+        <Card className="lg:sticky lg:top-20">
           <CardContent className="space-y-5 p-6">
             <h2 className="font-semibold">Questions</h2>
             <nav aria-label="Question navigator" className="grid grid-cols-5 gap-2">
@@ -316,26 +316,10 @@ export function ExamRunner({
               })}
             </nav>
 
-            {confirming ? (
-              <div className="space-y-3 rounded-lg bg-muted p-4 text-sm">
-                <p className="font-semibold">
-                  {unanswered > 0 ? `${unanswered} question${unanswered === 1 ? " is" : "s are"} not answered. ` : ""}Submit your exam now?
-                </p>
-                <div className="grid grid-cols-1 gap-2">
-                  <Button size="sm" className="w-full" onClick={finish} disabled={submitting}>
-                    {submitting && <Loader2 className="animate-spin" />} Yes, submit
-                  </Button>
-                  <Button size="sm" variant="outline" className="w-full" onClick={() => setConfirming(false)} disabled={submitting}>
-                    Keep working
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <Button size="lg" className="w-full" onClick={() => setConfirming(true)}>
-                Submit exam
-              </Button>
-            )}
-            {submitError && (
+            <Button size="lg" className="w-full" onClick={() => setConfirming(true)}>
+              Submit exam
+            </Button>
+            {submitError && !confirming && (
               <p role="alert" className="rounded-lg bg-destructive/10 px-3.5 py-2.5 text-sm font-medium text-destructive">
                 {submitError}
               </p>
@@ -343,6 +327,22 @@ export function ExamRunner({
           </CardContent>
         </Card>
       </main>
+
+      {confirming && (
+        <ConfirmDialog
+          title="Submit your exam?"
+          text={
+            unanswered > 0
+              ? `${unanswered} question${unanswered === 1 ? " is" : "s are"} not answered yet. You can go back and finish them, or submit now. You won't be able to change your answers after this.`
+              : "You won't be able to change your answers after this."
+          }
+          confirmLabel="Yes, submit"
+          busy={submitting}
+          error={submitError}
+          onConfirm={finish}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
     </div>
   );
 }

@@ -14,9 +14,16 @@ export const LINK_GRACE_MS = 8_000; // same idea, for the 2-minute code window: 
 // Back to 3. Worth knowing: a mobile browser can silently reload a backgrounded tab on its own (low
 // memory, the phone locking, switching apps), and the server has no way to tell that apart from the
 // student actually pressing refresh - there's no signal a browser sends that reliably distinguishes
-// the two. At 3, that kind of one-off accidental reload uses up a real chunk of the budget. If this
-// turns out to be a recurring complaint, raising this number is the one knob available for it.
+// the two. At 3, that kind of one-off accidental reload uses up a real chunk of the budget. See
+// LOAD_GRACE_MS below for the one case of this we can actually rule out.
 export const MAX_REFRESHES = 3;
+// The single most common moment for that silent background-tab reload is right at the very start:
+// the student has their code in one tab and the exam in another, and switching back to paste it in
+// is exactly the kind of brief backgrounding that makes a phone throw the new tab away. A reload
+// inside this window after entries.started_at is treated as part of arriving, not as a refresh - see
+// register_entry_load in 010_load_grace_period.sql. A reload once the student is genuinely into the
+// exam is unaffected and still counts.
+export const LOAD_GRACE_MS = 20_000;
 export const MAX_LEAVES = 2; // first time is a warning, second time closes the exam
 export const REFRESH_WIPE = 5;
 export const CODE_TRIES = 5;
@@ -159,7 +166,7 @@ export type LoadNotice = { closed?: boolean; refreshed?: boolean; refreshes: num
  * a possibly-stale one. */
 export async function registerLoad(entry: EntryRow): Promise<LoadNotice> {
   const admin = createAdminClient();
-  const { data } = await admin.rpc("register_entry_load", { p_entry_id: entry.id, p_max_refreshes: MAX_REFRESHES }).single();
+  const { data } = await admin.rpc("register_entry_load", { p_entry_id: entry.id, p_max_refreshes: MAX_REFRESHES, p_grace_ms: LOAD_GRACE_MS }).single();
   const result = data as { is_first: boolean; refreshes: number; current_index: number } | null;
   if (!result || result.is_first) return { refreshes: result?.refreshes ?? 0 };
   if (result.refreshes > MAX_REFRESHES) {
